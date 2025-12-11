@@ -1,0 +1,89 @@
+
+
+# 1. Function: fetch_text  (must be defined FIRST)
+def fetch_text(raw_url):
+    import requests
+    from pathlib import Path
+    import hashlib
+
+    CACHE_DIR = Path("cs_110_content/text_cache")
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+    def _url_to_filename(url):
+        url_hash = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
+        return CACHE_DIR / f"{url_hash}.txt"
+
+    cache_path = _url_to_filename(raw_url)
+
+    SUCCESS_MSG = "✅ Text fetched."
+    FAILURE_MSG = "❌ Failed to fetch text."
+    try:
+        if not cache_path.exists():
+            response = requests.get(raw_url, timeout=10)
+            response.raise_for_status()
+            text_data = response.text
+            cache_path.write_text(text_data, encoding="utf-8")
+
+        print(SUCCESS_MSG)
+        return cache_path.read_text(encoding="utf-8")
+
+    except Exception as e:
+        print(FAILURE_MSG)
+        print(f"Error: {e}")
+        return ""
+
+
+# 2. URL for Pride & Prejudice text
+PRIDE_PREJUDICE_URL = "https://www.gutenberg.org/cache/epub/77369/pg77369.txt"
+
+
+# Fetch text
+pride_prejudice_text = fetch_text(PRIDE_PREJUDICE_URL)
+
+
+# 3. Function: word_tokenization_normalization
+def word_tokenization_normalization(text):
+    import spacy
+    nlp = spacy.load("en_core_web_sm")
+
+    doc = nlp(text)
+
+    meaningful_words = [
+        token.lemma_.lower()
+        for token in doc
+        if token.is_alpha              # keep alphabetic words only
+        and not token.is_stop          # remove stopwords
+        and len(token) > 2             # remove very short words
+    ]
+    return meaningful_words
+
+
+# Generate meaningful_words
+meaningful_words = word_tokenization_normalization(pride_prejudice_text)
+print("Number of meaningful words:", len(meaningful_words))
+
+
+# 4. Function: create_word_frequency_dict
+def create_word_frequency_dict(words):
+    freq = {}
+    for w in words:
+        freq[w] = freq.get(w, 0) + 1
+    return freq
+
+
+# Create frequency dictionary
+freq_dict = create_word_frequency_dict(meaningful_words)
+print("freq_dict created. Unique words:", len(freq_dict))
+
+
+# 5. Function: print_top_words
+def print_top_words(word_freq, top_n=20):
+    sorted_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)
+
+    print(f"\nTop {top_n} Most Frequent Meaningful Words:\n")
+    for word, freq in sorted_words[:top_n]:
+        print(f"{word}: {freq}")
+
+
+# 6. Print top 20 words
+print_top_words(freq_dict, top_n=20)
